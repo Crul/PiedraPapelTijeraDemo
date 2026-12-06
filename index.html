@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Generadores de piedra, papel o tijera</title>
+<style>
+:root{--bg:#fff;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#e5e7eb;--code:#f6f8fa;--accent:#2563eb;--rock:#64748b;--paper:#3b82f6;--sci:#f59e0b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#111827;--card:#161e2e;--text:#e5e7eb;--muted:#9ca3af;--line:#2d3748;--code:#0f1623;--accent:#60a5fa}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111827;--card:#161e2e;--text:#e5e7eb;--muted:#9ca3af;--line:#2d3748;--code:#0f1623;--accent:#60a5fa}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1000px;margin:0 auto}
+.wrap{max-width:1000px;margin:0 auto}
+@media (max-width:700px){.grid{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h2{font-size:16px;margin:0}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;background:var(--accent);color:#fff;padding:7px 16px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+details{border:1px solid var(--line);border-radius:8px;background:var(--code)}
+summary{cursor:pointer;padding:6px 10px;font-size:13px;color:var(--muted)}
+pre{margin:0;padding:4px 10px 10px;overflow-x:auto;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace}
+.chart{display:flex;gap:12px;align-items:flex-end;height:190px;border-bottom:1px solid var(--line);padding:0 6px;position:relative}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.bar{width:100%;max-width:90px;border-radius:5px 5px 0 0;height:0;transition:height .08s linear;position:relative;z-index:1}
+.pct{font-size:12px;font-weight:600;margin-bottom:3px;z-index:1}
+.exp{position:absolute;left:0;right:0;border-top:2px dashed var(--muted);opacity:.7;z-index:2;pointer-events:none}
+.labels{display:flex;gap:12px;padding:0 6px;margin-top:-4px}
+.labels div{flex:1;text-align:center;font-size:13px}
+.labels small{display:block;color:var(--muted);font-size:12px}
+.foot{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.key{display:inline-block;width:16px;border-top:2px dashed var(--muted);vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Generadores de piedra, papel o tijera</h1>
+<p class="sub">Pulsa Jugar para ejecutar cada versión 10000 veces. La línea discontinua marca la frecuencia esperada de cada opción en esa versión.</p>
+</div>
+<div class="grid" id="grid"></div>
+
+<script>
+const OPTIONS=[{k:"Tijera",c:"var(--rock)"},{k:"Papel",c:"var(--paper)"},{k:"Piedra",c:"var(--sci)"}];
+const MAX=60; // chart scale in %
+const rnd=()=>Math.floor(Math.random()*3)+1; // random(1,3) inclusive
+
+const versions=[
+ {title:"Versión 1",
+  code:`variable tirada = escoger_al_azar_de 1 a 3;
+si (tirada = 1) {
+    mostrar icono "Tijera"
+} si no {
+    si (tirada == 2) {
+        mostrar icono "Papel"
+    } si no {
+        mostrar icono "Piedra"
+    }
+}`,
+  fn(){const v=rnd();if(v===1)return 0;if(v===2)return 1;return 2;},
+  expected:[1/3,1/3,1/3]},
+ {title:"Versión 2",
+  code:`si (escoger_al_azar_de 1 a 3 = 1) {
+    mostrar icono "Tijera"
+} si no {
+    si (escoger_al_azar_de 1 a 3 == 1) {
+        mostrar icono "Papel"
+    } si no {
+        mostrar icono "Piedra"
+    }
+}
+ `,
+  fn(){if(rnd()===1)return 0;if(rnd()===1)return 1;return 2;},
+  expected:[1/3,2/9,4/9]}
+];
+
+const N=10000, BATCH=20, DELAY=1;
+const grid=document.getElementById("grid");
+
+versions.forEach(v=>{
+  const el=document.createElement("section");
+  el.className="panel";
+  el.innerHTML=`
+   <div class="head"><h2>${v.title}</h2><button type="button">Jugar</button></div>
+   <details open><summary>Código</summary><pre></pre></details>
+   <div class="chart">${OPTIONS.map((o,i)=>`
+     <div class="col"><span class="pct">0%</span><div class="bar" style="background:${o.c}"></div>
+     <div class="exp" style="bottom:${v.expected[i]*100/MAX*100}%"></div></div>`).join("")}</div>
+   <div class="labels">${OPTIONS.map(o=>`<div>${o.k}<small>0</small></div>`).join("")}</div>
+   <div class="foot"><span class="status">Listo</span><span><span class="key"></span>esperado</span></div>`;
+  el.querySelector("pre").textContent=v.code;
+  grid.appendChild(el);
+
+  const btn=el.querySelector("button"), status=el.querySelector(".status");
+  const bars=el.querySelectorAll(".bar"), pcts=el.querySelectorAll(".pct"), cnts=el.querySelectorAll(".labels small");
+  let counts,done,timer;
+
+  function draw(){
+    counts.forEach((c,i)=>{
+      const p=done?c/done*100:0;
+      bars[i].style.height=Math.min(p/MAX*100,100)+"%";
+      pcts[i].textContent=p.toFixed(1)+"%";
+      cnts[i].textContent=c;
+    });
+    status.textContent=done<N?`Ejecutando… ${done} / ${N}`:`Terminado: ${N} ejecuciones`;
+  }
+
+  btn.addEventListener("click",()=>{
+    clearInterval(timer);
+    counts=[0,0,0];done=0;btn.disabled=true;draw();
+    timer=setInterval(()=>{
+      for(let i=0;i<BATCH&&done<N;i++){counts[v.fn()]++;done++;}
+      draw();
+      if(done>=N){clearInterval(timer);btn.disabled=false;btn.textContent="Jugar de nuevo";}
+    },DELAY);
+  });
+});
+</script>
+</body>
+</html>
